@@ -1,0 +1,68 @@
+# https://taskfile.dev  Run `task --list` (`go-task --list` on Arch) for the tasks.
+version: '3'
+silent: true
+
+# Development Postgres runs in the emperor-pg container; pgschema is a Go tool from go.mod.
+env:
+  PGHOST: 127.0.0.1
+  PGPORT: '5434'
+  PGUSER: postgres
+  PGPASSWORD: emperor-dev # local container only, reachable from this machine only
+  PGSCHEMA_PLAN_PASSWORD: emperor-dev
+
+vars:
+  PSQL: podman exec -i emperor-pg psql -U postgres -qX -v ON_ERROR_STOP=1
+  APPLY: go tool pgschema apply --plan-host 127.0.0.1 --plan-port 5434 --plan-user postgres --plan-db emperor_plan --file schema.sql
+
+tasks:
+  env:
+    desc: Create .env with a fresh master key (keeps an existing one)
+    status: [test -f .env]
+    cmd: umask 077 && sed "s|^EMPEROR_MASTER_KEY=.*|EMPEROR_MASTER_KEY=$(openssl rand -base64 32)|" .env.example > .env
+
+  db-start:
+    desc: Start the Postgres container (creating it the first time) and wait until it's ready
+    cmds:
+      # The data lives in the emperor-pgdata volume, so removing the container keeps it.
+      - podman container exists emperor-pg || podman create --name emperor-pg -e POSTGRES_PASSWORD=$PGPASSWORD -p 127.0.0.1:5434:5432 -v emperor-pgdata:/var/lib/postgresql docker.io/library/postgres:18-alpine >/dev/null
+      - podman start emperor-pg >/dev/null
+      - until podman exec emperor-pg pg_isready -qU postgres -h 127.0.0.1; do sleep 0.5; done
+
+  db:
+    desc: Start Postgres and bring the database up to date with schema.sql (asks before changing it)
+    deps: [db-start]
+    cmds:
+      - |
+        for d in emperor emperor_plan; do
+          {{.PSQL}} -tc "select 1 from pg_database where datname = '$d'" | grep -q 1 || {{.PSQL}} -c "create database $d"
+        done
+      - '{{.APPLY}} --db emperor {{.CLI_ARGS}}'
+
+  psql:
+    desc: Open a database shell
+    interactive: true
+    cmd: podman exec -it emperor-pg psql -U postgres emperor
+
+  serve:
+    desc: Run the app on $ADDR (run `task db` first)
+    deps: [env, db-start]
+    cmd: set -a; . ./.env; go run ./src serve
+
+  admin:
+    desc: 'Create an admin, e.g. task admin -- -email ana@example.com -name Ana (prints a temporary password)'
+    deps: [env, db-start]
+    cmd: set -a; . ./.env; go run ./src create-admin {{.CLI_ARGS}}
+
+  test:
+    desc: Vet and test, with a fresh test database (your development data is left alone)
+    deps: [db-start]
+    cmds:
+      - '{{.PSQL}} -tc "select 1 from pg_database where datname = ''emperor_plan''" | grep -q 1 || {{.PSQL}} -c "create database emperor_plan"'
+      - '{{.PSQL}} -c "drop database if exists emperor_test" -c "create database emperor_test"'
+      - '{{.APPLY}} --db emperor_test --auto-approve >/dev/null'
+      - go vet ./...
+      - TEST_DATABASE_URL=postgres://postgres:$PGPASSWORD@127.0.0.1:5434/emperor_test?sslmode=disable go test -count=1 -race {{.CLI_ARGS}} ./...
+
+  build:
+    desc: Build a single static binary into bin/emperor
+    cmd: CGO_ENABLED=0 go build -trimpath -o bin/emperor ./src
