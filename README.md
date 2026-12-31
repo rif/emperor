@@ -35,3 +35,7 @@ Parameters can be a fixed value, a choice from a list, a number with limits, or 
 ## Not ready for a server yet
 
 The app listens on localhost over plain HTTP. Before deploying it needs HTTPS in front (browsers refuse the login cookie without it), the login limiter has to read the visitor's address from the proxy (`tryLogin` in `src/auth.go`), and only one copy may run at a time (`closeInterrupted` in `src/run.go`).
+
+## License
+
+[MIT](LICENSE)
