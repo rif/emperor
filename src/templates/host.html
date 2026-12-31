@@ -1,0 +1,39 @@
+{{define "content"}}{{$id := .Data.ID}}{{$h := .Data}}
+<p class="back"><a href="/admin/hosts">Hosts</a></p>
+<h1>{{.Title}}</h1>
+{{if not .Data.Keys}}<p class="notice warn">You need an SSH key before adding a host. <a href="/admin/keys">Create one</a></p>{{end}}
+<form method="post" action="/admin/hosts/{{if $id}}{{$id}}{{else}}new{{end}}" class="card stack form">
+  <label>Name <input name="name" value="{{.Data.Name}}" maxlength="100" required><span class="hint">What support staff will see.</span></label>
+  <div class="split">
+    <label>Address <input name="address" value="{{.Data.Address}}" maxlength="253" placeholder="web1.example.com" required></label>
+    <label>Port <input type="number" name="port" value="{{.Data.Port}}" min="1" max="65535" required></label>
+  </div>
+  <label>SSH key <select name="ssh_key_id" required><option value="">Choose a key</option>
+    {{range .Data.Keys}}<option value="{{.ID}}"{{if eq .ID $h.SSHKeyID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <div><button>Save</button></div>
+</form>
+{{if $id}}
+<section class="card form">
+  <h2>Host identity {{if .Data.HostKey}}<span class="tag ok">Confirmed</span>{{else}}<span class="tag warn">Needs confirming</span>{{end}}</h2>
+  {{if .Data.HostKey}}<p>Commands run only while the host has this key:<br><code>{{.Data.Fingerprint}}</code></p>
+  {{else}}<p>Commands can't run here until you confirm the host is really yours.</p>{{end}}
+  {{if .Data.Scanned}}
+  <div class="notice warn">
+    <p>{{if .Data.HostKey}}<strong>The host now has a different key.</strong> Accept it only if you know why it changed.{{else}}The host answered with this key:{{end}}<br><code>{{.Data.ScannedFingerprint}}</code></p>
+    <p>Compare it with the output of this command on the host itself:<br><code>for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf $f; done</code></p>
+    <form method="post" action="/admin/hosts/{{$id}}/trust">
+      <input type="hidden" name="host_key" value="{{.Data.Scanned}}"><input type="hidden" name="address" value="{{.Data.Address}}"><input type="hidden" name="port" value="{{.Data.Port}}">
+      <button>It matches, confirm</button>
+    </form>
+  </div>
+  {{else}}
+  <form method="post" action="/admin/hosts/{{$id}}/scan"><button class="quiet">{{if .Data.HostKey}}Check again{{else}}Read the host's key{{end}}</button></form>
+  {{end}}
+</section>
+{{if .Data.HostKey}}<section class="card form">
+  <h2>Test the connection</h2>
+  <form method="post" action="/admin/hosts/{{$id}}/test" class="row end"><label>Sign in as <input name="ssh_user" value="root" maxlength="32" required></label> <button class="quiet">Test</button></form>
+</section>{{end}}
+<form method="post" action="/admin/hosts/{{$id}}/delete" class="danger" data-confirm="Delete the host {{.Data.Name}}? Its history is kept."><button class="quiet bad">Delete host</button></form>
+{{end}}
+{{end}}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/cipher"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,7 +25,16 @@ func testApp(t *testing.T) *app {
 	if _, err := db.ExecContext(t.Context(), "TRUNCATE users, ssh_keys, hosts, commands, groups, runs RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
-	return &app{db: db}
+	return &app{db: db, master: testMaster(t)}
+}
+
+func testMaster(t *testing.T) cipher.AEAD {
+	t.Helper()
+	master, err := loadMasterKey(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return master
 }
 
 // client keeps cookies between requests, like a browser.

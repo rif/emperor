@@ -1,0 +1,11 @@
+{{define "content"}}
+<div class="head"><div><h1>Users</h1><p class="muted">People who can sign in. Add them to a group to give them commands.</p></div>
+<a class="button" href="/admin/users/new">Add user</a></div>
+<div class="card table"><table>
+<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+<tbody>{{range .Data}}<tr>
+  <td><a href="/admin/users/{{.ID}}">{{.Name}}</a></td><td>{{.Email}}</td>
+  <td>{{if .IsAdmin}}Admin{{else}}Support{{end}}</td>
+  <td>{{if .Disabled}}<span class="tag bad">Disabled</span>{{else if .MustChangePassword}}<span class="tag warn">Has a temporary password</span>{{else}}<span class="tag ok">Active</span>{{end}}</td>
+</tr>{{end}}</tbody></table></div>
+{{end}}

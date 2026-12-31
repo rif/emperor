@@ -1,0 +1,18 @@
+{{define "content"}}{{$id := .Data.ID}}
+<p class="back"><a href="/admin/users">Users</a></p>
+<h1>{{.Title}}</h1>
+<form method="post" action="/admin/users/{{if $id}}{{$id}}{{else}}new{{end}}" class="card stack form">
+  <label>Name <input name="name" value="{{.Data.Name}}" maxlength="100" required></label>
+  <label>Email <input type="email" name="email" value="{{.Data.Email}}" maxlength="254" required></label>
+  <label class="check"><input type="checkbox" name="is_admin"{{if .Data.IsAdmin}} checked{{end}}> <span>Admin<span class="hint">Can change everything here, including which commands exist. Admins still need a group to run commands.</span></span></label>
+  {{if $id}}<label class="check"><input type="checkbox" name="disabled"{{if .Data.Disabled}} checked{{end}}> <span>Disabled<span class="hint">Signs them out right away. Their history is kept.</span></span></label>{{end}}
+  <div><button>{{if $id}}Save{{else}}Add user{{end}}</button></div>
+</form>
+{{if and $id (ne $id .User.ID)}}
+<section class="card form">
+  <h2>Forgotten password</h2>
+  <p class="muted">Creates a new temporary password and signs them out everywhere.</p>
+  <form method="post" action="/admin/users/{{$id}}/password" data-confirm="Reset the password of {{.Data.Name}}?"><button class="quiet">Reset password</button></form>
+</section>
+{{end}}
+{{end}}

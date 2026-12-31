@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/cipher"
 	"database/sql"
 	"errors"
 	"flag"
@@ -22,6 +23,7 @@ import (
 type app struct {
 	db     *bun.DB
 	limits limiter
+	master cipher.AEAD // encrypts SSH private keys
 }
 
 func main() {
@@ -47,6 +49,12 @@ func run(args []string) error {
 
 	switch args[0] {
 	case "serve":
+		if a.master, err = loadMasterKey(os.Getenv("EMPEROR_MASTER_KEY")); err != nil {
+			return err
+		}
+		if err := a.checkMasterKey(ctx); err != nil {
+			return err
+		}
 		return a.serve(ctx, os.Getenv("ADDR"))
 	case "create-admin":
 		flags := flag.NewFlagSet("create-admin", flag.ExitOnError)
@@ -61,6 +69,19 @@ func run(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown command %q", args[0])
+}
+
+// checkMasterKey fails early when the database was encrypted with another key.
+func (a *app) checkMasterKey(ctx context.Context) error {
+	k := new(SSHKey)
+	err := a.db.NewSelect().Model(k).Limit(1).Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err == nil {
+		_, err = a.signer(k)
+	}
+	return err
 }
 
 func openDB(ctx context.Context, dsn string) (*bun.DB, error) {

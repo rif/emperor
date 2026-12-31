@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="head"><div><h1>Groups</h1><p class="muted">A group lets its users run its commands on its hosts.</p></div>
+<a class="button" href="/admin/groups/new">Add group</a></div>
+{{if .Data}}<div class="card table"><table>
+<thead><tr><th>Name</th><th>Users</th><th>Commands</th><th>Hosts</th></tr></thead>
+<tbody>{{range .Data}}<tr><td><a href="/admin/groups/{{.ID}}">{{.Name}}</a><div class="muted small">{{.Description}}</div></td><td>{{.Users}}</td><td>{{.Commands}}</td><td>{{.Hosts}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<section class="card empty"><h2>No groups yet</h2><p>Add your hosts and commands first, then bring them together with users in a group.</p></section>{{end}}
+{{end}}

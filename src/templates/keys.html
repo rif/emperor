@@ -1,0 +1,27 @@
+{{define "content"}}
+<h1>SSH keys</h1>
+<p class="muted">Emperor signs in to hosts with these. Private keys are stored encrypted and are never shown.</p>
+{{range .Data}}
+<section class="card">
+  <div class="head"><div><h2>{{.Name}}</h2><p class="muted small">Added {{when .CreatedAt}} · <span class="mono">{{.Fingerprint}}</span></p></div>
+  <form method="post" action="/admin/keys/{{.ID}}/delete" data-confirm="Delete the key {{.Name}}? This can't be undone."><button class="quiet bad"{{if .Hosts}} disabled title="Still used by a host"{{end}}>Delete</button></form></div>
+  <p class="copy"><code>{{.PublicKey}} emperor</code> <button type="button" class="quiet" data-copy="{{.PublicKey}} emperor">Copy</button></p>
+  <p class="muted small">{{if .Hosts}}Used by {{range $i, $h := .Hosts}}{{if $i}}, {{end}}<a href="/admin/hosts/{{$h.ID}}">{{$h.Name}}</a>{{end}}.{{else}}Not used by any host.{{end}}
+  Add the line above to <code>~/.ssh/authorized_keys</code> of each user that commands run as.</p>
+</section>
+{{else}}<section class="card empty"><h2>No keys yet</h2><p>Generate one below, or import a key your hosts already accept.</p></section>{{end}}
+<div class="columns two">
+<form method="post" action="/admin/keys" class="card stack">
+  <h2>Generate a new key</h2>
+  <label>Name <input name="name" maxlength="100" required></label>
+  <div><button name="action" value="generate">Generate key</button></div>
+</form>
+<form method="post" action="/admin/keys" class="card stack" autocomplete="off">
+  <h2>Import a key</h2>
+  <label>Name <input name="name" maxlength="100" required></label>
+  <label>Private key <textarea name="private_key" rows="5" class="mono" spellcheck="false" required></textarea></label>
+  <label>Passphrase, if it has one <input type="password" name="passphrase" autocomplete="off"></label>
+  <div><button name="action" value="import">Import key</button></div>
+</form>
+</div>
+{{end}}

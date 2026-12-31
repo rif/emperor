@@ -86,6 +86,8 @@ func validEmail(s string) (string, error) {
 	return s, nil
 }
 
+func randomPassword() string { return rand.Text() } // 128 bits
+
 // createUser saves the user with a temporary password, which it returns.
 func (a *app) createUser(ctx context.Context, u *User) (string, error) {
 	var err error
@@ -95,7 +97,7 @@ func (a *app) createUser(ctx context.Context, u *User) (string, error) {
 	if u.Name, err = validName(u.Name); err != nil {
 		return "", err
 	}
-	password := rand.Text()
+	password := randomPassword()
 	u.PasswordHash, u.MustChangePassword = hashPassword(password), true
 	_, err = a.db.NewInsert().Model(u).Exec(ctx)
 	return password, err
@@ -206,7 +208,7 @@ func (a *app) admin(h userHandler) http.HandlerFunc {
 		if !u.IsAdmin {
 			return httpError(http.StatusForbidden)
 		}
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && !strings.HasSuffix(r.URL.Path, "/preview") {
 			slog.Info("admin action", "user", u.Email, "path", r.URL.Path)
 		}
 		return h(w, r, u)
@@ -297,6 +299,9 @@ func (a *app) changePassword(w http.ResponseWriter, r *http.Request, u *User) er
 		current, password := r.PostFormValue("current"), r.PostFormValue("password")
 		if n := utf8.RuneCountInString(password); n < minPassword || n > maxPassword {
 			return userError(fmt.Sprintf("Please choose a password of %d to %d characters.", minPassword, maxPassword))
+		}
+		if len(current) > maxPassword*utf8.UTFMax {
+			return userError("Your current password is not right.")
 		}
 		if password != r.PostFormValue("repeat") {
 			return userError("The two new passwords are not the same.")

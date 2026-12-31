@@ -17,6 +17,11 @@
     {{template "nav" (navlink $.Path "/" "Commands")}}
     {{if .IsAdmin}}
     <p class="nav-title">Manage</p>
+    {{template "nav" (navlink $.Path "/admin/groups" "Groups")}}
+    {{template "nav" (navlink $.Path "/admin/users" "Users")}}
+    {{template "nav" (navlink $.Path "/admin/commands" "Edit commands")}}
+    {{template "nav" (navlink $.Path "/admin/hosts" "Hosts")}}
+    {{template "nav" (navlink $.Path "/admin/keys" "SSH keys")}}
     {{end}}
   </nav>
   <div class="account">

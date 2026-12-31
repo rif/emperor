@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="head"><div><h1>Edit commands</h1><p class="muted">What people can run, and what they can fill in. Share a command by adding it to a group.</p></div>
+<a class="button" href="/admin/commands/new">Add command</a></div>
+{{if .Data}}<div class="card table"><table>
+<thead><tr><th>Name</th><th>Command</th><th>Runs as</th></tr></thead>
+<tbody>{{range .Data}}<tr><td><a href="/admin/commands/{{.ID}}">{{.Name}}</a></td><td class="mono">{{.Template}}</td><td class="mono">{{.SSHUser}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<section class="card empty"><h2>No commands yet</h2><p>Add the first thing your support team should be able to do.</p></section>{{end}}
+{{end}}

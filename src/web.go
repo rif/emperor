@@ -24,7 +24,8 @@ var assets embed.FS
 
 var templates = func() map[string]*template.Template {
 	funcs := template.FuncMap{
-		"when": func(t time.Time) string { return t.Local().Format("2 Jan 2006, 15:04") },
+		"when":       func(t time.Time) string { return t.Local().Format("2 Jan 2006, 15:04") },
+		"emptyParam": func() Param { return Param{Type: "choice", Min: 1, Max: 100} },
 		"navlink": func(current, href, label string) navLink {
 			return navLink{href, label, current == href || href != "/" && strings.HasPrefix(current, href)}
 		},
@@ -54,9 +55,19 @@ type page struct {
 	Data  any
 }
 
+func (p page) status() int {
+	if p.Error != "" {
+		return http.StatusUnprocessableEntity
+	}
+	return http.StatusOK
+}
+
 // notices are the messages shown after a redirect to ?ok=<key>.
 var notices = map[string]string{
 	"password": "Your password has been changed.",
+	"saved":    "Saved.",
+	"deleted":  "Deleted.",
+	"trusted":  "Host identity confirmed. Commands can now run here.",
 }
 
 // userError is a message written for the person using the page.
@@ -93,6 +104,8 @@ func (a *app) fail(w http.ResponseWriter, r *http.Request, u *User, err error) {
 		status, title, text = http.StatusUnprocessableEntity, "That didn't work", string(msg)
 	case errors.Is(err, sql.ErrNoRows), errors.As(err, &code) && code == http.StatusNotFound:
 		status, title, text = http.StatusNotFound, "Page not found", "This page doesn't exist, or you don't have access to it."
+	case errors.As(err, &code) && code == http.StatusBadRequest:
+		status, title, text = http.StatusBadRequest, "That didn't work", "The page sent something unexpected. Please reload it and try again."
 	case errors.As(err, &code) && code == http.StatusForbidden:
 		status, title, text = http.StatusForbidden, "Admins only", "Please ask an admin if you need access to this page."
 	default:
@@ -113,7 +126,7 @@ func dbMessage(err error) error {
 				return userError("Someone with that email already has an account.")
 			}
 			return userError("That name is already taken. Please choose another one.")
-		case "23503":
+		case "23001", "23503":
 			return userError("This is still in use, or something it refers to was just deleted.")
 		}
 	}
@@ -143,6 +156,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /logout", a.member(a.logout))
 	mux.HandleFunc("GET /password", a.member(a.passwordPage))
 	mux.HandleFunc("POST /password", a.member(a.changePassword))
+	a.adminRoutes(mux)
 	mux.HandleFunc("GET /{$}", a.member(a.home))
 	mux.HandleFunc("GET /", a.member(func(http.ResponseWriter, *http.Request, *User) error { return httpError(http.StatusNotFound) }))
 

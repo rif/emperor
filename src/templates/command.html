@@ -1,0 +1,50 @@
+{{define "content"}}{{$id := .Data.ID}}
+<p class="back"><a href="/admin/commands">Edit commands</a></p>
+<h1>{{.Title}}</h1>
+<form method="post" action="/admin/commands/{{if $id}}{{$id}}{{else}}new{{end}}" id="command-form">
+<div class="card stack">
+  <label>Name <input name="name" value="{{.Data.Name}}" maxlength="100" placeholder="Show recent errors" required></label>
+  <label>Description <textarea name="description" rows="2" maxlength="1000" placeholder="Explain in plain words what this does and when to use it.">{{.Data.Description}}</textarea></label>
+  <label>Command <input name="template" class="mono" value="{{.Data.Template}}" maxlength="4000" placeholder="tail -n {lines} {file}" spellcheck="false" autocomplete="off" required>
+    <span class="hint">Write {name} where a parameter goes. Don't put quotes around it: values are quoted for you. Avoid passing parameters to programs that run them as code, such as <code>eval</code> or <code>bash -c</code>.</span></label>
+  <div class="split even">
+    <label>Runs as SSH user <input name="ssh_user" class="mono" value="{{.Data.SSHUser}}" maxlength="32" required></label>
+    <label>Time limit in seconds <input type="number" name="timeout_seconds" value="{{.Data.TimeoutSeconds}}" min="1" max="3600" required></label>
+  </div>
+</div>
+<h2>Parameters</h2>
+<div id="params">{{range .Data.Params}}{{template "param" .}}{{end}}</div>
+<template id="param-row">{{template "param" emptyParam}}</template>
+<p><button type="button" class="quiet" id="add-param">Add parameter</button></p>
+<section class="card"><h2>Preview</h2><p class="muted small">What the host will receive, with example values.</p>
+<pre id="preview" aria-live="polite">Fill in the command to see it here.</pre></section>
+<button>Save command</button>
+</form>
+{{if $id}}<form method="post" action="/admin/commands/{{$id}}/delete" class="danger" data-confirm="Delete the command {{.Data.Name}}? Its history is kept."><button class="quiet bad">Delete command</button></form>{{end}}
+{{end}}
+{{define "param"}}<fieldset class="card param" data-type="{{.Type}}">
+  <div class="split three">
+    <label>Name <input name="p_name" class="mono" value="{{.Name}}" pattern="[a-z][a-z0-9_]*" maxlength="31" placeholder="lines" required></label>
+    <label>Label people see <input name="p_label" value="{{.Label}}" maxlength="200" placeholder="Number of lines"></label>
+    <label>Type <select name="p_type">
+      <option value="choice"{{if eq .Type "choice"}} selected{{end}}>Pick from a list</option>
+      <option value="number"{{if eq .Type "number"}} selected{{end}}>Number</option>
+      <option value="text"{{if eq .Type "text"}} selected{{end}}>Text</option>
+      <option value="fixed"{{if eq .Type "fixed"}} selected{{end}}>Fixed value</option></select></label>
+  </div>
+  <label data-for="fixed">Value, always the same <input name="p_value" class="mono" value="{{.Value}}" maxlength="1000"></label>
+  <label data-for="choice">Choices, one per line <textarea name="p_choices" class="mono" rows="3">{{range .Choices}}{{.}}
+{{end}}</textarea></label>
+  <div data-for="number" class="split even">
+    <label>Lowest <input type="number" name="p_min" value="{{.Min}}"></label>
+    <label>Highest <input type="number" name="p_max" value="{{.Max}}"></label>
+  </div>
+  <div data-for="text" class="split">
+    <label>Pattern the whole text must match <input name="p_pattern" class="mono" value="{{.Pattern}}" placeholder="[a-z0-9.-]+" maxlength="1000"><span class="hint">A regular expression. Be as strict as you can.</span></label>
+    <label>Starting with a dash <select name="p_dash"><option value="refuse">Not allowed</option><option value="allow"{{if .AllowDash}} selected{{end}}>Allowed (can add options)</option></select></label>
+  </div>
+  <div class="split">
+    <label>Help text <input name="p_hint" value="{{.Hint}}" maxlength="500" placeholder="Usually 100 is enough."></label>
+    <button type="button" class="quiet bad" data-remove>Remove</button>
+  </div>
+</fieldset>{{end}}

@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="head"><div><h1>Hosts</h1><p class="muted">The machines commands can run on.</p></div>
+<a class="button" href="/admin/hosts/new">Add host</a></div>
+{{if .Data}}<div class="card table"><table>
+<thead><tr><th>Name</th><th>Address</th><th>SSH key</th><th>Identity</th></tr></thead>
+<tbody>{{range .Data}}<tr><td><a href="/admin/hosts/{{.ID}}">{{.Name}}</a></td><td class="mono">{{.Endpoint}}</td><td>{{.SSHKey.Name}}</td>
+<td>{{if .HostKey}}<span class="tag ok">Confirmed</span>{{else}}<span class="tag warn">Needs confirming</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<section class="card empty"><h2>No hosts yet</h2><p>Create an <a href="/admin/keys">SSH key</a> first, then add the machines it can sign in to.</p></section>{{end}}
+{{end}}
