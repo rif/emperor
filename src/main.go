@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,7 +20,8 @@ import (
 )
 
 type app struct {
-	db *bun.DB
+	db     *bun.DB
+	limits limiter
 }
 
 func main() {
@@ -31,7 +33,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: emperor serve")
+		return errors.New("usage: emperor serve | create-admin -email EMAIL -name NAME")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -46,6 +48,17 @@ func run(args []string) error {
 	switch args[0] {
 	case "serve":
 		return a.serve(ctx, os.Getenv("ADDR"))
+	case "create-admin":
+		flags := flag.NewFlagSet("create-admin", flag.ExitOnError)
+		email := flags.String("email", "", "email address to sign in with")
+		name := flags.String("name", "", "full name")
+		flags.Parse(args[1:])
+		password, err := a.createUser(ctx, &User{Email: *email, Name: *name, IsAdmin: true})
+		if err != nil {
+			return dbMessage(err)
+		}
+		fmt.Printf("Admin created. Temporary password: %s\n", password)
+		return nil
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
@@ -86,16 +99,4 @@ func (a *app) serve(ctx context.Context, addr string) error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
-}
-
-func (a *app) routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) {
-		if err := a.db.PingContext(r.Context()); err != nil {
-			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		fmt.Fprintln(w, "ok")
-	})
-	return mux
 }

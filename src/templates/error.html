@@ -1,0 +1,7 @@
+{{define "content"}}
+<section class="card empty">
+  <h1>{{.Title}}</h1>
+  <p>{{.Data}}</p>
+  <a class="button" href="/">{{if .User}}Back to commands{{else}}Back to sign in{{end}}</a>
+</section>
+{{end}}

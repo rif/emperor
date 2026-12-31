@@ -1,0 +1,13 @@
+{{define "content"}}
+<section class="card narrow">
+  <img src="/static/icon.svg" alt="" width="56" height="56">
+  <h1>Welcome to Emperor</h1>
+  <p class="muted">Sign in to run commands on your servers.</p>
+  <form method="post" action="/login" class="stack">
+    <label>Email <input type="email" name="email" value="{{.Data}}" autocomplete="username" required autofocus></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+  <p class="muted small">Forgot your password? Ask an admin to reset it.</p>
+</section>
+{{end}}
