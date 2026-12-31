@@ -25,7 +25,7 @@ func testApp(t *testing.T) *app {
 	if _, err := db.ExecContext(t.Context(), "TRUNCATE users, ssh_keys, hosts, commands, groups, runs RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
-	return &app{db: db, master: testMaster(t)}
+	return &app{db: db, master: testMaster(t), runner: newRunner(t.Context())}
 }
 
 func testMaster(t *testing.T) cipher.AEAD {

@@ -24,6 +24,7 @@ type app struct {
 	db     *bun.DB
 	limits limiter
 	master cipher.AEAD // encrypts SSH private keys
+	runner *runner
 }
 
 func main() {
@@ -53,6 +54,9 @@ func run(args []string) error {
 			return err
 		}
 		if err := a.checkMasterKey(ctx); err != nil {
+			return err
+		}
+		if err := a.closeInterrupted(ctx); err != nil {
 			return err
 		}
 		return a.serve(ctx, os.Getenv("ADDR"))
@@ -101,6 +105,7 @@ func (a *app) serve(ctx context.Context, addr string) error {
 	if addr == "" {
 		addr = "127.0.0.1:8090"
 	}
+	a.runner = newRunner(context.Background())
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           a.routes(),
@@ -117,7 +122,9 @@ func (a *app) serve(ctx context.Context, addr string) error {
 		return err
 	case <-ctx.Done():
 	}
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdown, cancel := context.WithTimeout(context.Background(), 25*time.Second) // reading a host key can take 20
 	defer cancel()
-	return srv.Shutdown(shutdown)
+	err := srv.Shutdown(shutdown)
+	a.runner.stop()
+	return err
 }
