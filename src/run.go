@@ -32,6 +32,7 @@ type Run struct {
 	CreatedAt   time.Time  `bun:",nullzero"`
 	User        *User      `bun:"rel:belongs-to,join:user_id=id"`
 	Hosts       []*RunHost `bun:"rel:has-many,join:id=run_id"`
+	CanRepeat   bool       `bun:"-"` // whether the viewer may run the command too
 }
 
 type RunHost struct {

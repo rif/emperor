@@ -27,7 +27,7 @@ var templates = func() map[string]*template.Template {
 		"when":       func(t time.Time) string { return t.Local().Format("2 Jan 2006, 15:04") },
 		"emptyParam": func() Param { return Param{Type: "choice", Min: 1, Max: 100} },
 		"navlink": func(current, href, label string) navLink {
-			return navLink{href, label, current == href || href != "/" && strings.HasPrefix(current, href)}
+			return navLink{href, label, current == href || href != "/" && strings.HasPrefix(current, href) || href == "/" && strings.HasPrefix(current, "/commands/")}
 		},
 	}
 	layout := template.Must(template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html"))
@@ -52,6 +52,7 @@ type page struct {
 	Error string
 	OK    string
 	Path  string
+	Part  string // template to show on its own, instead of the whole page
 	Data  any
 }
 
@@ -84,8 +85,11 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, name st
 	if p.OK == "" && p.Error == "" {
 		p.OK = notices[r.URL.Query().Get("ok")]
 	}
+	if p.Part == "" {
+		p.Part = "layout"
+	}
 	var buf bytes.Buffer
-	if err := templates[name].ExecuteTemplate(&buf, "layout", p); err != nil {
+	if err := templates[name].ExecuteTemplate(&buf, p.Part, p); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -158,6 +162,11 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /password", a.member(a.changePassword))
 	a.adminRoutes(mux)
 	mux.HandleFunc("GET /{$}", a.member(a.home))
+	mux.HandleFunc("GET /commands/{id}", a.member(a.runPage))
+	mux.HandleFunc("POST /commands/{id}", a.member(a.runCommand))
+	mux.HandleFunc("GET /runs", a.member(a.historyPage))
+	mux.HandleFunc("GET /runs/{id}", a.member(a.resultPage("")))
+	mux.HandleFunc("GET /runs/{id}/results", a.member(a.resultPage("results")))
 	mux.HandleFunc("GET /", a.member(func(http.ResponseWriter, *http.Request, *User) error { return httpError(http.StatusNotFound) }))
 
 	return secure(http.NewCrossOriginProtection().Handler(mux))
@@ -177,8 +186,4 @@ func secure(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		next.ServeHTTP(w, r)
 	})
-}
-
-func (a *app) home(w http.ResponseWriter, r *http.Request, u *User) error {
-	return a.render(w, r, http.StatusOK, "home.html", page{Title: "Commands", User: u})
 }

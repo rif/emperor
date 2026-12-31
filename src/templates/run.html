@@ -1,0 +1,21 @@
+{{define "content"}}
+<p class="back"><a href="/runs">History</a></p>
+<h1>{{.Title}}</h1>
+<p class="muted">Started by {{.Data.User.Name}} on {{when .Data.CreatedAt}}</p>
+<div id="results" data-url="/runs/{{.Data.ID}}/results">{{template "results" .}}</div>
+<details><summary>Technical details</summary>
+  <p>Sent to each host as <code>{{.Data.SSHUser}}</code>:</p><pre>{{.Data.CommandLine}}</pre>
+</details>
+{{if .Data.CanRepeat}}<p class="danger"><a class="button" href="/commands/{{.Data.CommandID}}">Run it again</a></p>{{end}}
+{{end}}
+{{define "results"}}
+<p role="status"{{if .Data.Running}} data-live{{end}}>{{template "tag" .Data.Outcome}}</p>
+{{range .Data.Hosts}}<section class="card" id="host-{{.ID}}">
+  <div class="head"><h2>{{.HostName}}</h2>{{template "tag" .Outcome}}</div>
+  {{with .Error}}<p>{{.}}</p>{{end}}
+  {{if .Output}}<pre tabindex="0" aria-label="Output of {{.HostName}}">{{.Output}}</pre>
+  {{else if eq .Status "running"}}<p class="muted">Waiting for output…</p>
+  {{else if not .Error}}<p class="muted">There was nothing to show.</p>{{end}}
+  {{if .Truncated}}<p class="muted small">The output was long, so only the first part was kept.</p>{{end}}
+</section>{{end}}
+{{end}}

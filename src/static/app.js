@@ -1,7 +1,45 @@
 document.addEventListener('submit', e => {
   const question = e.target.dataset.confirm;
-  if (question && !confirm(question)) e.preventDefault();
+  if (question && !confirm(question)) { e.preventDefault(); return; }
+  // A double click must not run a command twice.
+  if (e.target.dataset.once && e.submitter) {
+    const button = e.submitter;
+    button.disabled = true;
+    button.dataset.label = button.textContent;
+    button.textContent = e.target.dataset.once;
+  }
 });
+
+// Coming back with the browser's Back button shows the page as it was left, so enable the buttons again.
+addEventListener('pageshow', () => {
+  for (const button of document.querySelectorAll('button[data-label]')) {
+    button.disabled = false;
+    button.textContent = button.dataset.label;
+  }
+});
+
+const results = document.getElementById('results');
+if (results) {
+  let shown;
+  const follow = async () => {
+    if (!results.querySelector('[data-live]')) return;
+    try {
+      const response = await fetch(results.dataset.url);
+      if (response.redirected) { location.reload(); return; } // signed out meanwhile
+      if (response.ok) {
+        const html = await response.text();
+        // Only touch the page when something changed, and keep the place people scrolled to.
+        if (html !== shown) {
+          const places = [...results.querySelectorAll('pre')].map(pre => [pre.closest('section').id, pre.scrollTop]);
+          results.innerHTML = shown = html;
+          for (const [id, top] of places) document.getElementById(id).querySelector('pre').scrollTop = top;
+        }
+      }
+    } catch { /* offline: try again */ }
+    setTimeout(follow, 1000);
+  };
+  setTimeout(follow, 500);
+}
 
 document.addEventListener('click', async e => {
   const button = e.target.closest('[data-copy]');

@@ -1,0 +1,11 @@
+{{define "content"}}
+<h1>History</h1>
+<p class="muted">{{if .User.IsAdmin}}Everything that was run, by everyone.{{else}}Everything you have run.{{end}}</p>
+{{if .Data.Runs}}<div class="card table"><table>
+<thead><tr><th>Command</th><th>Hosts</th><th>Result</th>{{if .User.IsAdmin}}<th>Who</th>{{end}}<th>When</th></tr></thead>
+<tbody>{{range .Data.Runs}}<tr><td><a href="/runs/{{.ID}}">{{.CommandName}}</a></td>
+<td>{{range $i, $h := .Hosts}}{{if $i}}, {{end}}{{$h.HostName}}{{end}}</td><td>{{template "tag" .Outcome}}</td>
+{{if $.User.IsAdmin}}<td>{{.User.Name}}</td>{{end}}<td>{{when .CreatedAt}}</td></tr>{{end}}</tbody></table></div>
+{{with .Data.Older}}<p><a class="button quiet" href="/runs?before={{.}}">Older</a></p>{{end}}
+{{else}}<section class="card empty"><h2>Nothing here yet</h2><p>Commands you run will be listed here, with their results.</p></section>{{end}}
+{{end}}

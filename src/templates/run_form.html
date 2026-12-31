@@ -1,0 +1,18 @@
+{{define "content"}}{{$values := .Data.Values}}
+<p class="back"><a href="/">Commands</a></p>
+<h1>{{.Title}}</h1>
+{{with .Data.Description}}<p class="muted lines">{{.}}</p>{{end}}
+<form method="post" action="/commands/{{.Data.ID}}" class="card stack form" data-once="Starting…">
+  {{range .Data.Params}}{{$value := index $values .Name}}
+  {{if ne .Type "fixed"}}<label>{{.Label}}
+    {{if eq .Type "choice"}}<select name="v_{{.Name}}" required><option value="">Please choose</option>{{range .Choices}}<option{{if eq . $value}} selected{{end}} value="{{.}}">{{.}}</option>{{end}}</select>
+    {{else if eq .Type "number"}}<input type="number" name="v_{{.Name}}" value="{{$value}}" min="{{.Min}}" max="{{.Max}}" required>
+    {{else}}<input name="v_{{.Name}}" value="{{$value}}" maxlength="1000" autocomplete="off" spellcheck="false" required>{{end}}
+    <span class="hint">{{.Hint}}{{if eq .Type "number"}} From {{.Min}} to {{.Max}}.{{end}}</span></label>{{end}}
+  {{end}}
+  <fieldset class="plain"><legend>Where should it run?</legend>
+    {{range .Data.Hosts}}<label class="check"><input type="checkbox" name="host" value="{{.ID}}"{{if .Checked}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
+  </fieldset>
+  <div><button>Run</button></div>
+</form>
+{{end}}

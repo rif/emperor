@@ -1,7 +1,15 @@
 {{define "content"}}
 <h1>Hello, {{.User.Name}}</h1>
+{{if .Data}}
+<p class="muted">What would you like to do?</p>
+<div class="cards">{{range .Data}}
+  <a class="card command" href="/commands/{{.ID}}"><h2>{{.Name}}</h2><p>{{.Description}}</p><span>Choose</span></a>
+{{end}}</div>
+{{else}}
 <section class="card empty">
   <h2>No commands yet</h2>
-  <p>An admin needs to share some commands with you first.</p>
+  {{if .User.IsAdmin}}<p>Commands show up here when you are in a group that has commands and hosts.</p><a class="button" href="/admin/groups">Go to groups</a>
+  {{else}}<p>An admin needs to share some commands with you first.</p>{{end}}
 </section>
+{{end}}
 {{end}}
