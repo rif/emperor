@@ -89,7 +89,7 @@ func (r *runner) stop() {
 func (a *app) allowedHosts(ctx context.Context, userID, commandID int64) ([]*Host, error) {
 	var hosts []*Host
 	err := a.db.NewSelect().Model(&hosts).Relation("SSHKey").
-		Where(`EXISTS (SELECT FROM group_hosts gh JOIN group_users gu USING (group_id) JOIN group_commands gc USING (group_id)
+		Where(`EXISTS (SELECT FROM group_all_hosts gh JOIN group_users gu USING (group_id) JOIN group_commands gc USING (group_id)
 			WHERE gh.host_id = ?TableAlias.id AND gu.user_id = ? AND gc.command_id = ?)`, userID, commandID).
 		OrderExpr("?TableAlias.name").Scan(ctx)
 	return hosts, err

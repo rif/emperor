@@ -18,6 +18,16 @@ addEventListener('pageshow', () => {
   }
 });
 
+// A server group's button ticks its hosts, or unticks them if they were all ticked.
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-hosts]');
+  if (!button) return;
+  const ids = button.dataset.hosts.split(' ');
+  const boxes = [...button.form.querySelectorAll('[name=host]')].filter(box => ids.includes(box.value));
+  const tick = !boxes.every(box => box.checked);
+  for (const box of boxes) box.checked = tick;
+});
+
 const results = document.getElementById('results');
 if (results) {
   let shown;

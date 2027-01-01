@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="head"><div><h1>Server groups</h1><p class="muted">Sets of hosts, such as all web servers. Add one to a group to give its users all of them at once.</p></div>
+<a class="button" href="/admin/server-groups/new">Add server group</a></div>
+{{if .Data}}<div class="card table"><table>
+<thead><tr><th>Name</th><th>Hosts</th></tr></thead>
+<tbody>{{range .Data}}<tr><td><a href="/admin/server-groups/{{.ID}}">{{.Name}}</a><div class="muted small">{{.Description}}</div></td><td>{{.Hosts}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<section class="card empty"><h2>No server groups yet</h2><p>They save you from ticking the same hosts again and again.</p></section>{{end}}
+{{end}}

@@ -1,19 +1,14 @@
 {{define "content"}}{{$id := .Data.ID}}
 <p class="back"><a href="/admin/groups">Groups</a></p>
 <h1>{{.Title}}</h1>
-<p class="muted">Every user ticked here can run every ticked command on every ticked host.</p>
+<p class="muted">Every user ticked here can run every ticked command on every ticked host, and on all hosts in the ticked server groups.</p>
 <form method="post" action="/admin/groups/{{if $id}}{{$id}}{{else}}new{{end}}">
   <div class="card stack">
     <label>Name <input name="name" value="{{.Data.Name}}" maxlength="100" required></label>
     <label>Description <input name="description" value="{{.Data.Description}}" maxlength="1000"></label>
   </div>
   <div class="columns">
-  {{range .Data.Lists}}{{$field := .Field}}
-    <fieldset class="card"><legend>{{.Title}}</legend>
-    {{range .Options}}<label class="check"><input type="checkbox" name="{{$field}}" value="{{.ID}}"{{if .Checked}} checked{{end}}> <span>{{.Name}}</span></label>
-    {{else}}<p class="muted">None yet. <a href="{{.New}}">Add one</a></p>{{end}}
-    </fieldset>
-  {{end}}
+  {{range .Data.Lists}}{{template "options" .}}{{end}}
   </div>
   <button>Save group</button>
 </form>

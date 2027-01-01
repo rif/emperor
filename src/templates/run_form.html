@@ -11,6 +11,7 @@
     <span class="hint">{{.Hint}}{{if eq .Type "number"}} From {{.Min}} to {{.Max}}.{{end}}</span></label>{{end}}
   {{end}}
   <fieldset class="plain"><legend>Where should it run?</legend>
+    {{with .Data.ServerGroups}}<p class="row"><span class="hint">Tick all of:</span> {{range .}}<button type="button" class="quiet chip" data-hosts="{{.Hosts}}">{{.Name}}</button>{{end}}</p>{{end}}
     {{range .Data.Hosts}}<label class="check"><input type="checkbox" name="host" value="{{.ID}}"{{if .Checked}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
   </fieldset>
   <div><button>Run</button></div>

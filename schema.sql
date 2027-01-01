@@ -78,6 +78,34 @@ create table group_hosts (
 );
 create index group_hosts_host_id_idx on group_hosts (host_id);
 
+-- A named set of hosts, so access can be given to all of them at once.
+create table server_groups (
+  id bigint generated always as identity primary key,
+  name text not null,
+  description text not null default '',
+  constraint server_groups_name_key unique (name)
+);
+
+create table server_group_hosts (
+  server_group_id bigint not null references server_groups (id) on delete cascade,
+  host_id bigint not null references hosts (id) on delete cascade,
+  primary key (server_group_id, host_id)
+);
+create index server_group_hosts_host_id_idx on server_group_hosts (host_id);
+
+create table group_server_groups (
+  group_id bigint not null references groups (id) on delete cascade,
+  server_group_id bigint not null references server_groups (id) on delete cascade,
+  primary key (group_id, server_group_id)
+);
+create index group_server_groups_server_group_id_idx on group_server_groups (server_group_id);
+
+-- Every host a group reaches, directly or through a server group. Access checks use this.
+create view group_all_hosts as
+  select group_id, host_id from group_hosts
+  union
+  select l.group_id, h.host_id from group_server_groups l join server_group_hosts h on h.server_group_id = l.server_group_id;
+
 -- History. Names are copied so a record survives edits and deletions of what it refers to.
 create table runs (
   id bigint generated always as identity primary key,

@@ -13,7 +13,7 @@ Support often needs something small from a server: is it up, what happened to th
 
 - **Simple forms instead of a terminal.** People pick a command, fill in a few fields and choose the hosts.
 - **Live results.** Commands run on several hosts at once, and the output appears as it arrives.
-- **Access by group.** A group decides who can run which commands on which hosts.
+- **Access by group.** A group decides who can run which commands on which hosts. Server groups, such as "Web servers", add many hosts at once.
 - **Tight control over input.** Each parameter is a fixed value, a choice from a list, a number with limits, or text that must match a pattern.
 - **SSH keys in one place.** Generate or import keys, and assign one to each host. They are encrypted in the database.
 - **A full record.** Who ran what, where and when, with the output.
@@ -51,7 +51,7 @@ You need Go, Podman and [Task](https://taskfile.dev). On Arch Linux, Task is cal
 Then sign in and set things up in this order:
 
 1. **SSH keys:** generate one or import one, and add its public line to `~/.ssh/authorized_keys` on your hosts, for every user that commands will run as.
-2. **Hosts:** add each machine with its key. Read the host's own key and confirm that it matches. Nothing runs there before that.
+2. **Hosts:** add each machine with its key. Read the host's own key and confirm that it matches. Nothing runs there before that. If you have many, collect them in **Server groups**.
 3. **Commands:** write the command with a `{name}` wherever something can be filled in, and describe each parameter. Every command has its own SSH user (`root` unless you change it) and time limit.
 4. **Users**, then **Groups:** everyone in a group can run all its commands on all its hosts. This includes admins: they need a group to run anything.
 

@@ -1,0 +1,14 @@
+{{define "content"}}{{$id := .Data.ID}}
+<p class="back"><a href="/admin/server-groups">Server groups</a></p>
+<h1>{{.Title}}</h1>
+<p class="muted">A host you add here is available right away to every group that has this server group.</p>
+<form method="post" action="/admin/server-groups/{{if $id}}{{$id}}{{else}}new{{end}}" class="form">
+  <div class="card stack">
+    <label>Name <input name="name" value="{{.Data.Name}}" maxlength="100" placeholder="Web servers" required></label>
+    <label>Description <input name="description" value="{{.Data.Description}}" maxlength="1000"></label>
+  </div>
+  {{template "options" .Data.List}}
+  <button>Save server group</button>
+</form>
+{{if $id}}<form method="post" action="/admin/server-groups/{{$id}}/delete" class="danger" data-confirm="Delete the server group {{.Data.Name}}? Its hosts stay, but people who only reach them through it lose access."><button class="quiet bad">Delete server group</button></form>{{end}}
+{{end}}

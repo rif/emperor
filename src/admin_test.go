@@ -13,7 +13,7 @@ import (
 func TestAdminPages(t *testing.T) {
 	a := testApp(t)
 	support := signIn(t, a, &User{Email: "sam@example.com", Name: "Sam"})
-	for _, p := range []string{"users", "users/new", "groups", "keys", "hosts", "commands"} {
+	for _, p := range []string{"users", "users/new", "groups", "keys", "hosts", "server-groups", "commands"} {
 		support.want(403, "", "GET", "/admin/"+p, nil)
 	}
 	support.want(403, "", "POST", "/admin/users/1", url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "is_admin": {"on"}})
@@ -80,10 +80,33 @@ func TestAdminPages(t *testing.T) {
 	if n != 1 || m != 0 || err != nil || err2 != nil {
 		t.Errorf("group links: %d users, %d hosts, %v %v", n, m, err, err2)
 	}
-	for _, p := range []string{"users", "users/1", "users/new", "groups", "groups/1", "groups/new", "keys", "hosts", "hosts/1", "hosts/new", "commands", "commands/new"} {
+	admin.want(303, "/admin/server-groups?ok=saved", "POST", "/admin/server-groups/new", url.Values{"name": {"Web"}, "hosts": {"1"}})
+	group.Set("server_groups", "1")
+	admin.want(303, "/admin/groups?ok=saved", "POST", "/admin/groups/1", group)
+	reach := func(want int) {
+		t.Helper()
+		if hosts, err := a.allowedHosts(t.Context(), 1, 1); len(hosts) != want || err != nil {
+			t.Errorf("user reaches %d hosts, want %d (%v)", len(hosts), want, err)
+		}
+	}
+	reach(1)
+	admin.want(303, "/admin/server-groups?ok=saved", "POST", "/admin/server-groups/1", url.Values{"name": {"Web"}})
+	reach(0)
+	admin.want(303, "/admin/server-groups?ok=saved", "POST", "/admin/server-groups/1", url.Values{"name": {"Web"}, "hosts": {"1"}})
+	group.Set("hosts", "1")
+	admin.want(303, "/admin/groups?ok=saved", "POST", "/admin/groups/1", group)
+	reach(1) // both ways at once is still one host
+	if body := support.want(200, "", "GET", "/commands/1", nil); !strings.Contains(body, `data-hosts="1">Web<`) {
+		t.Error("the server group is missing from the run form")
+	}
+	for _, p := range []string{"server-groups", "server-groups/1", "server-groups/new", "users", "users/1", "users/new", "groups", "groups/1", "groups/new", "keys", "hosts", "hosts/1", "hosts/new", "commands", "commands/new"} {
 		admin.want(200, "", "GET", "/admin/"+p, nil)
 	}
 	admin.want(404, "", "GET", "/admin/hosts/99", nil)
+	group.Del("hosts")
+	admin.want(303, "/admin/groups?ok=saved", "POST", "/admin/groups/1", group)
+	admin.want(303, "/admin/server-groups?ok=deleted", "POST", "/admin/server-groups/1/delete", nil)
+	reach(0)
 	admin.want(303, "/admin/hosts?ok=deleted", "POST", "/admin/hosts/1/delete", nil)
 	admin.want(303, "/admin/keys?ok=deleted", "POST", "/admin/keys/1/delete", nil)
 

@@ -55,7 +55,7 @@ func (h *RunHost) Outcome() [2]string {
 func (a *app) home(w http.ResponseWriter, r *http.Request, u *User) error {
 	var commands []*Command
 	err := a.db.NewSelect().Model(&commands).
-		Where(`EXISTS (SELECT FROM group_commands gc JOIN group_users gu USING (group_id) JOIN group_hosts gh USING (group_id)
+		Where(`EXISTS (SELECT FROM group_commands gc JOIN group_users gu USING (group_id) JOIN group_all_hosts gh USING (group_id)
 			WHERE gc.command_id = ?TableAlias.id AND gu.user_id = ?)`, u.ID).
 		Order("name").Scan(r.Context())
 	if err != nil {
@@ -64,10 +64,17 @@ func (a *app) home(w http.ResponseWriter, r *http.Request, u *User) error {
 	return a.render(w, r, http.StatusOK, "home.html", page{Title: "Commands", User: u, Data: commands})
 }
 
+// hostShortcut ticks all hosts of a server group that the user may use.
+type hostShortcut struct {
+	Name  string
+	Hosts string // ids, separated by spaces
+}
+
 type runForm struct {
 	*Command
-	Hosts  []option
-	Values map[string]string
+	Hosts        []option
+	ServerGroups []hostShortcut
+	Values       map[string]string
 }
 
 func (a *app) showRunForm(w http.ResponseWriter, r *http.Request, u *User, id int64, p page) error {
@@ -82,10 +89,18 @@ func (a *app) showRunForm(w http.ResponseWriter, r *http.Request, u *User, id in
 	if err := a.db.NewSelect().Model(form.Command).Where("id = ?", id).Scan(r.Context()); err != nil {
 		return err
 	}
+	ids := []int64{}
 	for _, h := range hosts {
+		ids = append(ids, h.ID)
 		// A single host is chosen already.
 		checked := len(hosts) == 1 || slices.Contains(r.PostForm["host"], strconv.FormatInt(h.ID, 10))
 		form.Hosts = append(form.Hosts, option{ID: h.ID, Name: h.Name, Checked: checked})
+	}
+	err = a.db.NewSelect().TableExpr("server_groups AS g").Join("JOIN server_group_hosts AS h ON h.server_group_id = g.id").
+		ColumnExpr("g.name, string_agg(h.host_id::text, ' ') AS hosts").Where("h.host_id IN (?)", bun.In(ids)).
+		GroupExpr("g.id").Order("g.name").Scan(r.Context(), &form.ServerGroups)
+	if err != nil {
+		return err
 	}
 	for _, param := range form.Params {
 		form.Values[param.Name] = r.PostForm.Get("v_" + param.Name)

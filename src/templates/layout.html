@@ -22,6 +22,7 @@
     {{template "nav" (navlink $.Path "/admin/users" "Users")}}
     {{template "nav" (navlink $.Path "/admin/commands" "Edit commands")}}
     {{template "nav" (navlink $.Path "/admin/hosts" "Hosts")}}
+    {{template "nav" (navlink $.Path "/admin/server-groups" "Server groups")}}
     {{template "nav" (navlink $.Path "/admin/keys" "SSH keys")}}
     {{end}}
   </nav>
@@ -40,5 +41,9 @@
 </main>
 </body>
 </html>{{end}}
+{{define "options"}}{{$list := .}}<fieldset class="card"><legend>{{.Title}}</legend>
+  {{range .Options}}<label class="check"><input type="checkbox" name="{{$list.Table}}" value="{{.ID}}"{{if .Checked}} checked{{end}}> <span>{{.Name}}</span></label>
+  {{else}}<p class="muted">None yet. <a href="{{.New}}">Add one</a></p>{{end}}
+</fieldset>{{end}}
 {{define "tag"}}<span class="tag {{index . 0}}">{{index . 1}}</span>{{end}}
 {{define "nav"}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}

@@ -22,7 +22,7 @@ func testApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if _, err := db.ExecContext(t.Context(), "TRUNCATE users, ssh_keys, hosts, commands, groups, runs RESTART IDENTITY CASCADE"); err != nil {
+	if _, err := db.ExecContext(t.Context(), "TRUNCATE users, ssh_keys, hosts, commands, groups, server_groups, runs RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	return &app{db: db, master: testMaster(t), runner: newRunner(t.Context())}

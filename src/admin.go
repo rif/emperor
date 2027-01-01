@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// Group lets its users run its commands on its hosts.
 type Group struct {
 	bun.BaseModel `bun:"table:groups"`
 
@@ -24,31 +26,45 @@ type Group struct {
 	Hosts       int `bun:",scanonly"`
 }
 
+// ServerGroup is a named set of hosts.
+type ServerGroup struct {
+	bun.BaseModel `bun:"table:server_groups"`
+
+	ID          int64 `bun:",pk,autoincrement"`
+	Name        string
+	Description string
+	Hosts       int `bun:",scanonly"`
+}
+
 func (a *app) adminRoutes(mux *http.ServeMux) {
 	for pattern, h := range map[string]userHandler{
-		"GET /admin/users":                  a.usersPage,
-		"GET /admin/users/{id}":             a.userPage,
-		"POST /admin/users/{id}":            a.saveUser,
-		"POST /admin/users/{id}/password":   a.resetPassword,
-		"GET /admin/groups":                 a.groupsPage,
-		"GET /admin/groups/{id}":            a.groupPage,
-		"POST /admin/groups/{id}":           a.saveGroup,
-		"POST /admin/groups/{id}/delete":    a.remove((*Group)(nil), "/admin/groups"),
-		"GET /admin/keys":                   a.keysPage,
-		"POST /admin/keys":                  a.addKey,
-		"POST /admin/keys/{id}/delete":      a.remove((*SSHKey)(nil), "/admin/keys"),
-		"GET /admin/hosts":                  a.hostsPage,
-		"GET /admin/hosts/{id}":             a.hostPage,
-		"POST /admin/hosts/{id}":            a.saveHost,
-		"POST /admin/hosts/{id}/scan":       a.scanHost,
-		"POST /admin/hosts/{id}/trust":      a.trustHost,
-		"POST /admin/hosts/{id}/test":       a.testHost,
-		"POST /admin/hosts/{id}/delete":     a.remove((*Host)(nil), "/admin/hosts"),
-		"GET /admin/commands":               a.commandsPage,
-		"GET /admin/commands/{id}":          a.commandPage,
-		"POST /admin/commands/{id}":         a.saveCommand,
-		"POST /admin/commands/{id}/preview": a.previewCommand,
-		"POST /admin/commands/{id}/delete":  a.remove((*Command)(nil), "/admin/commands"),
+		"GET /admin/users":                      a.usersPage,
+		"GET /admin/users/{id}":                 a.userPage,
+		"POST /admin/users/{id}":                a.saveUser,
+		"POST /admin/users/{id}/password":       a.resetPassword,
+		"GET /admin/groups":                     a.groupsPage,
+		"GET /admin/groups/{id}":                a.groupPage,
+		"POST /admin/groups/{id}":               a.saveGroup,
+		"POST /admin/groups/{id}/delete":        a.remove((*Group)(nil), "/admin/groups"),
+		"GET /admin/server-groups":              a.serverGroupsPage,
+		"GET /admin/server-groups/{id}":         a.serverGroupPage,
+		"POST /admin/server-groups/{id}":        a.saveServerGroup,
+		"POST /admin/server-groups/{id}/delete": a.remove((*ServerGroup)(nil), "/admin/server-groups"),
+		"GET /admin/keys":                       a.keysPage,
+		"POST /admin/keys":                      a.addKey,
+		"POST /admin/keys/{id}/delete":          a.remove((*SSHKey)(nil), "/admin/keys"),
+		"GET /admin/hosts":                      a.hostsPage,
+		"GET /admin/hosts/{id}":                 a.hostPage,
+		"POST /admin/hosts/{id}":                a.saveHost,
+		"POST /admin/hosts/{id}/scan":           a.scanHost,
+		"POST /admin/hosts/{id}/trust":          a.trustHost,
+		"POST /admin/hosts/{id}/test":           a.testHost,
+		"POST /admin/hosts/{id}/delete":         a.remove((*Host)(nil), "/admin/hosts"),
+		"GET /admin/commands":                   a.commandsPage,
+		"GET /admin/commands/{id}":              a.commandPage,
+		"POST /admin/commands/{id}":             a.saveCommand,
+		"POST /admin/commands/{id}/preview":     a.previewCommand,
+		"POST /admin/commands/{id}/delete":      a.remove((*Command)(nil), "/admin/commands"),
 	} {
 		mux.HandleFunc(pattern, a.admin(h))
 	}
@@ -227,9 +243,19 @@ type option struct {
 	Checked bool
 }
 
+// link is a table that ties a group of some kind to its members.
+type link struct {
+	Title  string // heading of the list
+	Table  string // the members; also the form field
+	Column string // the member's id in Join
+	Join   string
+	Owner  string // the group's id in Join
+	New    string // where to add the first member
+}
+
 type optionList struct {
-	Field, Title, New string // form field, heading, where to add the first one
-	Options           []option
+	link
+	Options []option
 }
 
 type groupForm struct {
@@ -237,11 +263,60 @@ type groupForm struct {
 	Lists []*optionList
 }
 
-// groupLinks are the tables that tie a group to its members: form field, table, column, join table.
-var groupLinks = [][4]string{
-	{"users", "users", "user_id", "group_users"},
-	{"commands", "commands", "command_id", "group_commands"},
-	{"hosts", "hosts", "host_id", "group_hosts"},
+var (
+	groupLinks = []link{
+		{"Users", "users", "user_id", "group_users", "group_id", "/admin/users/new"},
+		{"Commands", "commands", "command_id", "group_commands", "group_id", "/admin/commands/new"},
+		{"Server groups", "server_groups", "server_group_id", "group_server_groups", "group_id", "/admin/server-groups/new"},
+		{"Single hosts", "hosts", "host_id", "group_hosts", "group_id", "/admin/hosts/new"},
+	}
+	serverGroupHosts = link{"Hosts", "hosts", "host_id", "server_group_hosts", "server_group_id", "/admin/hosts/new"}
+)
+
+// options lists everything that can be ticked for the group with this id.
+func (a *app) options(r *http.Request, l link, id int64) (*optionList, error) {
+	list := &optionList{link: l}
+	err := a.db.NewSelect().Table(l.Table).Column("id", "name").
+		ColumnExpr("EXISTS (SELECT FROM ? WHERE ? = ? AND ? = ?.id) AS checked", bun.Ident(l.Join), bun.Ident(l.Owner), id, bun.Ident(l.Column), bun.Ident(l.Table)).
+		Order("name").Scan(r.Context(), &list.Options)
+	if r.Method == http.MethodPost { // keep what was ticked
+		for i := range list.Options {
+			o := &list.Options[i]
+			o.Checked = slices.Contains(r.PostForm[l.Table], strconv.FormatInt(o.ID, 10))
+		}
+	}
+	return list, err
+}
+
+// saveOptions replaces the group's members with what was ticked.
+func saveOptions(ctx context.Context, tx bun.Tx, r *http.Request, l link, id int64) error {
+	if _, err := tx.NewDelete().Table(l.Join).Where("? = ?", bun.Ident(l.Owner), id).Exec(ctx); err != nil {
+		return err
+	}
+	ids := []int64{}
+	for _, v := range r.PostForm[l.Table] {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return httpError(http.StatusBadRequest)
+		}
+		ids = append(ids, n)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.NewRaw("INSERT INTO ? (?, ?) SELECT ?::bigint, id FROM ? WHERE id IN (?)",
+		bun.Ident(l.Join), bun.Ident(l.Owner), bun.Ident(l.Column), id, bun.Ident(l.Table), bun.In(ids)).Exec(ctx)
+	return err
+}
+
+// groupDetails reads the name and description every kind of group has.
+func groupDetails(r *http.Request) (name, description string, err error) {
+	description = strings.TrimSpace(r.PostFormValue("description"))
+	name, err = validName(r.PostFormValue("name"))
+	if err == nil && len(description) > 1000 {
+		err = userError("Please keep the description under 1000 characters.")
+	}
+	return name, description, err
 }
 
 func (a *app) groupsPage(w http.ResponseWriter, r *http.Request, u *User) error {
@@ -249,7 +324,7 @@ func (a *app) groupsPage(w http.ResponseWriter, r *http.Request, u *User) error 
 	err := a.db.NewSelect().Model(&groups).Column("*").
 		ColumnExpr("(SELECT count(*) FROM group_users WHERE group_id = ?TableAlias.id) AS users").
 		ColumnExpr("(SELECT count(*) FROM group_commands WHERE group_id = ?TableAlias.id) AS commands").
-		ColumnExpr("(SELECT count(*) FROM group_hosts WHERE group_id = ?TableAlias.id) AS hosts").
+		ColumnExpr("(SELECT count(*) FROM group_all_hosts WHERE group_id = ?TableAlias.id) AS hosts").
 		Order("name").Scan(r.Context())
 	if err != nil {
 		return err
@@ -260,21 +335,9 @@ func (a *app) groupsPage(w http.ResponseWriter, r *http.Request, u *User) error 
 func (a *app) showGroup(w http.ResponseWriter, r *http.Request, u *User, g *Group, p page) error {
 	form := groupForm{Group: g}
 	for _, l := range groupLinks {
-		list := &optionList{Field: l[0], Title: strings.ToUpper(l[0][:1]) + l[0][1:], New: "/admin/" + l[0] + "/new"}
-		err := a.db.NewSelect().Table(l[1]).Column("id", "name").
-			ColumnExpr("EXISTS (SELECT FROM ? WHERE group_id = ? AND ? = ?.id) AS checked", bun.Ident(l[3]), g.ID, bun.Ident(l[2]), bun.Ident(l[1])).
-			Order("name").Scan(r.Context(), &list.Options)
+		list, err := a.options(r, l, g.ID)
 		if err != nil {
 			return err
-		}
-		if r.Method == http.MethodPost { // keep what was ticked
-			for i := range list.Options {
-				o := &list.Options[i]
-				o.Checked = false
-				for _, v := range r.PostForm[l[0]] {
-					o.Checked = o.Checked || v == strconv.FormatInt(o.ID, 10)
-				}
-			}
 		}
 		form.Lists = append(form.Lists, list)
 	}
@@ -296,46 +359,80 @@ func (a *app) saveGroup(w http.ResponseWriter, r *http.Request, u *User) error {
 		return err
 	}
 	id := g.ID
-	g.Name, g.Description = r.PostFormValue("name"), strings.TrimSpace(r.PostFormValue("description"))
-	err := func() error {
-		var err error
-		if g.Name, err = validName(g.Name); err != nil {
-			return err
-		}
-		if len(g.Description) > 1000 {
-			return userError("Please keep the description under 1000 characters.")
-		}
-		return a.db.RunInTx(r.Context(), nil, func(ctx context.Context, tx bun.Tx) error {
+	var err error
+	if g.Name, g.Description, err = groupDetails(r); err == nil {
+		err = a.db.RunInTx(r.Context(), nil, func(ctx context.Context, tx bun.Tx) error {
 			if err := save(ctx, tx, g, id, "name", "description"); err != nil {
 				return err
 			}
 			for _, l := range groupLinks {
-				if _, err := tx.NewDelete().Table(l[3]).Where("group_id = ?", g.ID).Exec(ctx); err != nil {
-					return err
-				}
-				ids := []int64{}
-				for _, v := range r.PostForm[l[0]] {
-					n, err := strconv.ParseInt(v, 10, 64)
-					if err != nil {
-						return httpError(http.StatusBadRequest)
-					}
-					ids = append(ids, n)
-				}
-				if len(ids) == 0 {
-					continue
-				}
-				if _, err := tx.NewRaw("INSERT INTO ? (group_id, ?) SELECT DISTINCT ?::bigint, id FROM ? WHERE id IN (?)",
-					bun.Ident(l[3]), bun.Ident(l[2]), g.ID, bun.Ident(l[1]), bun.In(ids)).Exec(ctx); err != nil {
+				if err := saveOptions(ctx, tx, r, l, g.ID); err != nil {
 					return err
 				}
 			}
 			return nil
 		})
-	}()
+	}
 	if err != nil {
 		g.ID = id
 	}
 	return a.finish(w, r, err, "/admin/groups", func(p page) error { return a.showGroup(w, r, u, g, p) })
+}
+
+// --- server groups
+
+type serverGroupForm struct {
+	*ServerGroup
+	List *optionList
+}
+
+func (a *app) serverGroupsPage(w http.ResponseWriter, r *http.Request, u *User) error {
+	var groups []*ServerGroup
+	err := a.db.NewSelect().Model(&groups).Column("*").
+		ColumnExpr("(SELECT count(*) FROM server_group_hosts WHERE server_group_id = ?TableAlias.id) AS hosts").
+		Order("name").Scan(r.Context())
+	if err != nil {
+		return err
+	}
+	return a.render(w, r, http.StatusOK, "server_groups.html", page{Title: "Server groups", User: u, Data: groups})
+}
+
+func (a *app) showServerGroup(w http.ResponseWriter, r *http.Request, u *User, g *ServerGroup, p page) error {
+	list, err := a.options(r, serverGroupHosts, g.ID)
+	if err != nil {
+		return err
+	}
+	p.User, p.Data, p.Title = u, serverGroupForm{g, list}, titled("server group", g.Name, g.ID)
+	return a.render(w, r, p.status(), "server_group.html", p)
+}
+
+func (a *app) serverGroupPage(w http.ResponseWriter, r *http.Request, u *User) error {
+	g := new(ServerGroup)
+	if err := a.load(r, g); err != nil {
+		return err
+	}
+	return a.showServerGroup(w, r, u, g, page{})
+}
+
+func (a *app) saveServerGroup(w http.ResponseWriter, r *http.Request, u *User) error {
+	g := new(ServerGroup)
+	if err := a.load(r, g); err != nil {
+		return err
+	}
+	id := g.ID
+	var err error
+	if g.Name, g.Description, err = groupDetails(r); err == nil {
+		err = a.db.RunInTx(r.Context(), nil, func(ctx context.Context, tx bun.Tx) error {
+			if err := save(ctx, tx, g, id, "name", "description"); err != nil {
+				return err
+			}
+			return saveOptions(ctx, tx, r, serverGroupHosts, g.ID)
+		})
+	}
+	if err != nil {
+		g.ID = id
+	}
+	return a.finish(w, r, err, "/admin/server-groups", func(p page) error { return a.showServerGroup(w, r, u, g, p) })
 }
 
 // --- SSH keys
